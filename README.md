@@ -19,13 +19,13 @@ The following requirements are needed by this module:
 
 - <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.11)
 
-- <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) (>=4.20.0)
+- <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) (5.7.0)
 
 ## Providers
 
 The following providers are used by this module:
 
-- <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) (>=4.20.0)
+- <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) (5.7.0)
 
 ## Required Inputs
 
@@ -62,6 +62,14 @@ list(object({
 ```
 
 Default: `[]`
+
+### <a name="input_dapr_application_insights_connection_string"></a> [dapr\_application\_insights\_connection\_string](#input\_dapr\_application\_insights\_connection\_string)
+
+Description: Application Insights connection string used by Dapr.
+
+Type: `string`
+
+Default: `""`
 
 ### <a name="input_dapr_components"></a> [dapr\_components](#input\_dapr\_components)
 
@@ -108,13 +116,20 @@ list(object({
 
 Default: `[]`
 
-### <a name="input_identity_type"></a> [identity\_type](#input\_identity\_type)
+### <a name="input_identity"></a> [identity](#input\_identity)
 
-Description: Type of identity to use for the Azure service plan.
+Description: n/a
 
-Type: `string`
+Type:
 
-Default: `""`
+```hcl
+object({
+    type         = string
+    identity_ids = optional(list(string), [])
+  })
+```
+
+Default: `null`
 
 ### <a name="input_infrastructure_resource_group_name"></a> [infrastructure\_resource\_group\_name](#input\_infrastructure\_resource\_group\_name)
 
@@ -225,14 +240,6 @@ Type: `map(string)`
 
 Default: `{}`
 
-### <a name="input_user_assigned_identity_ids"></a> [user\_assigned\_identity\_ids](#input\_user\_assigned\_identity\_ids)
-
-Description: List of user assigned identity IDs for the Azure service plan.
-
-Type: `list(string)`
-
-Default: `[]`
-
 ### <a name="input_workload_profiles"></a> [workload\_profiles](#input\_workload\_profiles)
 
 Description: Workload profiles for the Azure Container App Environment.
@@ -243,8 +250,8 @@ Type:
 list(object({
     name                  = string
     workload_profile_type = string
-    min_instances         = number
-    max_instances         = number
+    minimum_count         = number
+    maximum_count         = number
   }))
 ```
 
@@ -286,12 +293,12 @@ Description: n/a
 
 The following resources are used by this module:
 
-- [azurerm_container_app_environment.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_environment) (resource)
-- [azurerm_container_app_environment_certificate.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_environment_certificate) (resource)
-- [azurerm_container_app_environment_custom_domain.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_environment_custom_domain) (resource)
-- [azurerm_container_app_environment_dapr_component.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_environment_dapr_component) (resource)
-- [azurerm_container_app_environment_storage.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_environment_storage) (resource)
-- [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/resource_group) (data source)
+- [azurerm_container_app_environment.this](https://registry.terraform.io/providers/hashicorp/azurerm/5.7.0/docs/resources/container_app_environment) (resource)
+- [azurerm_container_app_environment_certificate.this](https://registry.terraform.io/providers/hashicorp/azurerm/5.7.0/docs/resources/container_app_environment_certificate) (resource)
+- [azurerm_container_app_environment_custom_domain.this](https://registry.terraform.io/providers/hashicorp/azurerm/5.7.0/docs/resources/container_app_environment_custom_domain) (resource)
+- [azurerm_container_app_environment_dapr_component.this](https://registry.terraform.io/providers/hashicorp/azurerm/5.7.0/docs/resources/container_app_environment_dapr_component) (resource)
+- [azurerm_container_app_environment_storage.this](https://registry.terraform.io/providers/hashicorp/azurerm/5.7.0/docs/resources/container_app_environment_storage) (resource)
+- [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/5.7.0/docs/data-sources/resource_group) (data source)
 
 ## Usage
 
@@ -311,8 +318,34 @@ module "example" {
 The minimal usage for the module is as follows:
 
 ```hcl
-module "template" {
-    source = "../.."
+resource "azurerm_resource_group" "this" {
+  name     = "rg-container-app-env-example"
+  location = "West Europe"
+}
+
+resource "azurerm_log_analytics_workspace" "this" {
+  name                = "law-example"
+  location            = azurerm_resource_group.this.location
+  resource_group_name = azurerm_resource_group.this.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+
+  depends_on = [azurerm_resource_group.this]
+}
+
+module "container_app_environment" {
+  depends_on = [azurerm_resource_group.this, azurerm_log_analytics_workspace.this]
+  source = "../.."
+
+  name                       = "cae-example"
+  resource_group_name        = azurerm_resource_group.this.name
+  location                  = azurerm_resource_group.this.location
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+
+  tags = {
+    Environment = "Basic"
+    ManagedBy   = "Terraform"
+  }
 }
 ```
 ## Contributing
